@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apa ya namanya</title>
+    <style>
+        body { margin: 0; font-family: 'Poppins', sans-serif; overflow: hidden; background: #fff5f7; }
+        
+        /* GAME LAYER */
+        #game-area { position: relative; width: 100vw; height: 100vh; background: linear-gradient(to bottom, #ffdde1, #ee9ca7); }
+        #game-canvas { display: block; cursor: none; }
+        #ui-layer { position: absolute; top: 30px; width: 100%; text-align: center; pointer-events: none; z-index: 10; }
+        #timer { font-size: 28px; font-weight: bold; color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        #score { font-size: 20px; color: #fff; }
+
+        /* PESAN ERROR */
+        #error-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95); z-index: 200;
+            flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        }
+
+        /* BUCIN SECTION */
+        #bucin-section { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; 
+            background: white; z-index: 100; overflow: hidden;
+        }
+        .slide {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; transition: 0.8s ease-in-out;
+        }
+        #slide2 { transform: translateX(100%); }
+
+        .btn {
+            margin-top: 20px; padding: 12px 30px; background: #ff4081; color: white;
+            border: none; border-radius: 25px; cursor: pointer; font-size: 1.1rem; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(255, 64, 129, 0.3);
+        }
+        h1 { color: #ff4081; margin-bottom: 10px; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+
+    <div id="game-area">
+        <div id="ui-layer">
+            <div id="timer">Waktu: 25s</div> <br>
+            <div id="score">Skor: 0</div>
+        </div>
+        <canvas id="game-canvas"></canvas>
+    </div>
+
+    <div id="error-overlay">
+        <h1>AWOKAWOK</h1>
+        <p>Tangkap dulu dong, biar tau isinya</p>
+        <button class="btn" onclick="restartGame()">Coba Lagi</button>
+    </div>
+
+    <div id="bucin-section">
+        <div id="slide1" class="slide">
+            <h1 style="font-size: 3.5rem;">DUARRRR</h1>
+            <p>Kamu pasti kepo apa yg mau aku kasih ke kamu</p>
+            <button class="btn" onclick="nextSlide()">Pencet aja ini</button>
+        </div>
+        <div id="slide2" class="slide">
+            <h1 style="font-size: 3rem;">Hello Kinan</h1>
+            <p>I don't know what will happen after this, and I'm not trying to rush anything. I just wanted you to know that you're someone special to me. Someone who made ordinary days feel a little more interesting, a little more fun, and a lot more memorable. Meeting you has been one of those unexpected things that made my days better. You bring a kind of energy that makes things feel warmer and happier, even when nothing special is happening</p>
+            <p style="font-size: 1.5rem; margin-top: 15px;"><b>Stay with me forever ya. I love you kinan, always.</b></p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const timerDoc = document.getElementById('timer');
+        const scoreDoc = document.getElementById('score');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let score = 0;
+        let timeLeft = 25;
+        let items = [];
+        let gameActive = true;
+        let gameInterval;
+
+        // UKURAN KERANJANG DIUBAH JADI TIDAK PANJANG
+        const basket = { 
+            width: 60,   // Dulu 120, sekarang cuma 60 (jadi kotak kecil)
+            height: 40,  // Dibuat agak tinggi sedikit biar kayak wadah
+            x: canvas.width / 2 - 30, 
+            y: canvas.height - 80 
+        };
+
+        function moveBasket(e) {
+            let x = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+            basket.x = x - basket.width / 2;
+            
+            // Batas layar
+            if(basket.x < 0) basket.x = 0;
+            if(basket.x > canvas.width - basket.width) basket.x = canvas.width - basket.width;
+        }
+
+        window.addEventListener('mousemove', moveBasket);
+        window.addEventListener('touchmove', moveBasket);
+
+        function createItem() {
+            if(gameActive) {
+                items.push({ 
+                    x: Math.random() * (canvas.width - 25), 
+                    y: -30, 
+                    speed: 4 + Math.random() * 5 
+                });
+            }
+        }
+
+        function update() {
+            if(!gameActive) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // GAMBAR KERANJANG (PUTIH ROUNDED)
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); 
+            ctx.roundRect(basket.x, basket.y, basket.width, basket.height, 12); 
+            ctx.fill();
+
+            // GAMBAR ITEM JATUH
+            items.forEach((item, i) => {
+                item.y += item.speed;
+                ctx.fillStyle = '#ff4d6d';
+                ctx.beginPath(); 
+                ctx.roundRect(item.x, item.y, 25, 25, 8); 
+                ctx.fill();
+
+                // DETEKSI TABRAKAN
+                if (item.y + 25 >= basket.y && 
+                    item.x + 25 > basket.x && 
+                    item.x < basket.x + basket.width) {
+                    items.splice(i, 1);
+                    score++;
+                    scoreDoc.innerText = `Skor: ${score}`;
+                }
+
+                if (item.y > canvas.height) items.splice(i, 1);
+            });
+            requestAnimationFrame(update);
+        }
+
+        function startTimer() {
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                timerDoc.innerText = `Waktu: ${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(gameInterval);
+                    checkScore();
+                }
+            }, 1000);
+        }
+
+        function checkScore() {
+            gameActive = false;
+            if (score > 0) {
+                triggerDuar();
+            } else {
+                document.getElementById('error-overlay').style.display = 'flex';
+            }
+        }
+
+        function restartGame() {
+            score = 0;
+            timeLeft = 25;
+            items = [];
+            gameActive = true;
+            scoreDoc.innerText = "Skor: 0";
+            timerDoc.innerText = "Waktu: 25s";
+            document.getElementById('error-overlay').style.display = 'none';
+            startTimer();
+            update();
+        }
+
+        function triggerDuar() {
+            // Efek Kembang Api Duar Duar
+            const end = Date.now() + (3 * 1000);
+            const colors = ['#ff4081', '#ffffff', '#ffbd59'];
+
+            (function frame() {
+                confetti({
+                    particleCount: 5,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: colors
+                });
+                confetti({
+                    particleCount: 5,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: colors
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                } else {
+                    document.getElementById('game-area').style.display = 'none';
+                    document.getElementById('bucin-section').style.display = 'block';
+                }
+            }());
+        }
+
+        function nextSlide() {
+            document.getElementById('slide1').style.transform = 'translateX(-100%)';
+            document.getElementById('slide2').style.transform = 'translateX(0)';
+        }
+
+        setInterval(createItem, 500);
+        startTimer();
+        update();
+    </script>
+</body>
+</html>
